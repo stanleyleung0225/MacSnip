@@ -1,0 +1,49 @@
+name: Build MacSnip DMG
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-dmg:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Make scripts executable
+        run: chmod +x scripts/build_dmg.sh scripts/generate_icon.swift
+
+      - name: Build Universal App & DMG
+        env:
+          APP_VERSION: "1.0.0"
+        run: ./scripts/build_dmg.sh
+
+      - name: Upload DMG Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MacSnip-macOS-Universal-DMG
+          path: dist/MacSnip.dmg
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v1.0.0"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" dist/MacSnip.dmg --clobber
+          else
+            gh release create "${TAG}" dist/MacSnip.dmg \
+              --title "MacSnip v1.0.0" \
+              --notes "Native macOS Snipping Tool (Universal binary for Apple Silicon & Intel, macOS 13+).
+
+          ### Installation
+          1. Download \`MacSnip.dmg\` below and open it.
+          2. Drag **MacSnip** into **Applications**.
+          3. On first launch, right-click **MacSnip** in Applications → **Open** (or run \`xattr -cr /Applications/MacSnip.app\` in Terminal if macOS warns about an unidentified developer).
+          4. Grant **Screen Recording** permission when prompted."
+          fi
